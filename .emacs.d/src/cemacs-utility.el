@@ -545,6 +545,23 @@ Additionally pushes the mark so you can cycle the buffer back with `pop-global-m
 (defvar cemacs-command-socket-filename "/home/mallchad/tmp/cemacs-command.sock"
   "Where to put the command socket" )
 
+(defun cemacs-buffer-sync-position (filename line column &optional steal-focus)
+  "Utility function to change file and point position to a specified location"
+  (find-file filename)
+
+  ;; Reset position so we have a good relative basis
+  (goto-char 0)
+  (forward-line line)
+  (move-to-column column)
+  ;; NOTE: I tried to recenter the display but it messed with the cursor
+  ;; position and was confusing, so I'll need to be a bit more clever if want
+  ;; that functionality
+  (when steal-focus
+    ;; Not sure raise-frame is needed
+    ;; (raise-frame)
+    (select-frame-set-input-focus (window-frame)))
+  )
+
 (defun cemacs-socket-filter (proccess payload)
   (message "socket_message: %s"  payload)
   (let ((data-list (split-string payload))
@@ -558,19 +575,14 @@ Additionally pushes the mark so you can cycle the buffer back with `pop-global-m
       (setq line (1- (car (read-from-string (nth 1 data-list))))
             column (1- (car (read-from-string (nth 2 data-list))))
             filename (nth 3 data-list))
-      (find-file filename)
 
-      ;; Reset position so we have a good relative basis
-      (goto-char 0)
-      (forward-line line)
-      (move-to-column column)
-      ;; Not sure raise-frame is needed
-      ;; (raise-frame)
-      (select-frame-set-input-focus (window-frame))
+      ;; Move buffer file and position to debugger frame
+      (cemacs-buffer-sync-position filename line column nil)
       (message "moved to %d %d in file %s" line column filename)
+      (when (functionp 'beacon-blink)
+        (beacon-blink))
       )
-    )
-  )
+    ))
 
 (defun cemacs-socket-sentinel (proccess event)
   "Event callback receiver"
@@ -579,7 +591,8 @@ Additionally pushes the mark so you can cycle the buffer back with `pop-global-m
 
 (defun cemacs-command-socket-start ()
   ;; Delete and stop old service is available
-  (when (processp cemacs-command-socket)
+  (when (and (boundp 'cemacs-command-socket)
+             (processp cemacs-command-socket))
     (stop-process cemacs-command-socket)
     ;; Clear old value
     (setq cemacs-command-socket nil)
