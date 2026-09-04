@@ -40,8 +40,14 @@
 
 ;; Load Built-in
 (add-to-list 'load-path (concat user-emacs-directory "src"))
+(add-to-list 'load-path (concat user-emacs-directory "external/ember-theme"))
+(add-to-list 'custom-theme-load-path (concat user-emacs-directory "external/ember-theme"))
+
 (require 'cemacs-utility)
 (require 'natural)
+(require 'ember-theme)
+;; (load-theme 'ember)
+
 
 ;; Configuration
 (defun cemacs-cc-mode()
@@ -181,6 +187,21 @@
   (set-frame-parameter frame 'tool-bar-lines nil)
   (set-frame-parameter frame 'width (x-display-pixel-width))
   (set-frame-parameter frame 'height (x-display-pixel-height))
+  ;; Setup default tabs
+  (tab-new 1 1)
+  (tab-new 2 1)
+  (tab-new 3 1)
+  (tab-new 4 1)
+  (tab-rename "primary" 1)
+  (tab-rename "secondary" 2 )
+  (tab-rename "misc" 3)
+  (tab-rename "notes" 4)
+
+  ;; Temporary personalized notes
+  (tab-rename "tachyon" 1)
+  (tab-rename "vmec" 2 )
+  ;; (tab-rename "misc" 3)
+  ;; (tab-rename "notes" 4)
   )
 (add-hook 'after-make-frame-functions 'cemacs-init-local-frame)
 (defun cemacs-configure-session-decorations()
