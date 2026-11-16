@@ -545,21 +545,52 @@ Additionally pushes the mark so you can cycle the buffer back with `pop-global-m
 (defvar cemacs-command-socket-filename "/home/mallchad/tmp/cemacs-command.sock"
   "Where to put the command socket" )
 
+(defvar cemacs-debug-ov
+  (let ((ov (make-overlay 1 1)))
+    (overlay-put ov 'face '(:box (:line-width (-1 . -1) :color "#884444") :extend t))
+    (delete-overlay ov)
+    ov)
+  "Debug overlay to highlight the currently debugged horizontal line"
+  )
+
+(defvar cemacs-debug-char-ov
+  (let ((ov (make-overlay 1 1)))
+    (overlay-put ov 'priority 10)
+    (overlay-put ov 'face '(:background "#44FF44" :foreground "#ffffff"))
+    (delete-overlay ov)
+    ov))
+
+ (defun cemacs-clear-debug-ov ()
+   (interactive)
+   (delete-overlay cemacs-debug-ov)
+   (delete-overlay cemacs-debug-char-ov))
+
 (defun cemacs-buffer-sync-position (filename line column &optional steal-focus)
   "Utility function to change file and point position to a specified location"
-  (find-file filename)
+  ;; Pointless to continue if file doesn't exist
+  (message "cemacs-buffer-sync-position file exists: %s %s" (file-exists-p filename) filename)
+  (when (file-exists-p filename)
+    (find-file filename)
+    (with-selected-window (get-buffer-window (get-buffer filename))
 
-  ;; Reset position so we have a good relative basis
-  (goto-char 0)
-  (forward-line line)
-  (move-to-column column)
-  ;; NOTE: I tried to recenter the display but it messed with the cursor
-  ;; position and was confusing, so I'll need to be a bit more clever if want
-  ;; that functionality
-  (when steal-focus
-    ;; Not sure raise-frame is needed
-    ;; (raise-frame)
-    (select-frame-set-input-focus (window-frame)))
+      ;; Reset position so we have a good relative basis
+      (goto-char 0)
+      (forward-line line)
+      (move-to-column column)
+      ;; NOTE: I tried to recenter the display but it messed with the cursor
+      ;; position and was confusing, so I'll need to be a bit more clever if want
+      ;; that functionality
+      (when steal-focus
+        ;; Not sure raise-frame is needed
+        (raise-frame)
+        (select-frame-set-input-focus (window-frame)))
+
+      ;; Highlight the current debugged line with an overlay
+      (set-window-point (get-buffer-window (current-buffer)) (point))
+      (move-overlay cemacs-debug-ov (line-beginning-position) (line-beginning-position 2) (current-buffer))
+      (move-overlay cemacs-debug-char-ov (point) (min (1+ (point)) (line-end-position)) (current-buffer))
+      )
+    )
   )
 
 (defun cemacs-socket-filter (proccess payload)
@@ -586,10 +617,12 @@ Additionally pushes the mark so you can cycle the buffer back with `pop-global-m
 
 (defun cemacs-socket-sentinel (proccess event)
   "Event callback receiver"
-  (message "socket_event sentinel: %s" event)
+  (let ((inhibit-message t))
+    (message "socket_event sentinel: %s" event))
   )
 
 (defun cemacs-command-socket-start ()
+  (interactive)
   ;; Delete and stop old service is available
   (when (and (boundp 'cemacs-command-socket)
              (processp cemacs-command-socket))
