@@ -160,6 +160,8 @@
 
 (defun cemacs-python-mode ()
   "Set up buffer for python-mode"
+  (setq tab-width 4
+        )
   )
 (add-hook 'python-mode-hook 'cemacs-python-mode)
 
