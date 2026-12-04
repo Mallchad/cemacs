@@ -567,29 +567,30 @@ Additionally pushes the mark so you can cycle the buffer back with `pop-global-m
 
 (defun cemacs-buffer-sync-position (filename line column &optional steal-focus)
   "Utility function to change file and point position to a specified location"
-  ;; Pointless to continue if file doesn't exist
   (message "cemacs-buffer-sync-position file exists: %s %s" (file-exists-p filename) filename)
-  (when (file-exists-p filename)
-    (find-file filename)
-    (with-selected-window (get-buffer-window (get-buffer filename))
+  ;; NOTE: Pointless to continue if file doesn't exist
+  ;; NOTE: Before trying to change file we set the mark command to make it easy to use (pop-global-mark)
+  (set-mark-command nil)
+  (when (or (file-exists-p filename)
+            ;; Backup for if we can't find a file but have a matching buffer
+            (switch-to-buffer (file-name-nondirectory filename)))
 
-      ;; Reset position so we have a good relative basis
-      (goto-char 0)
-      (forward-line line)
-      (move-to-column column)
-      ;; NOTE: I tried to recenter the display but it messed with the cursor
-      ;; position and was confusing, so I'll need to be a bit more clever if want
-      ;; that functionality
-      (when steal-focus
-        ;; Not sure raise-frame is needed
-        (raise-frame)
-        (select-frame-set-input-focus (window-frame)))
+    ;; Reset position so we have a good relative basis
+    (goto-char 0)
+    (forward-line line)
+    (move-to-column column)
+    ;; NOTE: I tried to recenter the display but it messed with the cursor
+    ;; position and was confusing, so I'll need to be a bit more clever if want
+    ;; that functionality
+    (when steal-focus
+      ;; Not sure raise-frame is needed
+      (raise-frame)
+      (select-frame-set-input-focus (window-frame)))
 
-      ;; Highlight the current debugged line with an overlay
-      (set-window-point (get-buffer-window (current-buffer)) (point))
-      (move-overlay cemacs-debug-ov (line-beginning-position) (line-beginning-position 2) (current-buffer))
-      (move-overlay cemacs-debug-char-ov (point) (min (1+ (point)) (line-end-position)) (current-buffer))
-      )
+    ;; Highlight the current debugged line with an overlay
+    (set-window-point (get-buffer-window (current-buffer)) (point))
+    (move-overlay cemacs-debug-ov (line-beginning-position) (line-beginning-position 2) (current-buffer))
+    (move-overlay cemacs-debug-char-ov (point) (min (1+ (point)) (line-end-position)) (current-buffer))
     )
   )
 
@@ -644,6 +645,23 @@ Additionally pushes the mark so you can cycle the buffer back with `pop-global-m
          ))
 
   )
+
+(defun cemacs-lldb-point-breakpoint-to-clipboard (&optional position)
+  (interactive)
+  (let ((cursor (or position (point))))
+    (kill-new
+     (concat "br set -y "
+             (let (filename line column)
+               (file-name-nondirectory (buffer-file-name))
+               (setq filename (file-name-nondirectory (buffer-file-name))
+                     line (line-number-at-pos)
+                     column (current-column)
+                     )
+               (format "%s:%d:%d" filename line column)
+               )
+             )))
+  )
+
 
 
 (provide 'cemacs-utility)
