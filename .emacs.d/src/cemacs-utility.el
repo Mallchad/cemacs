@@ -573,8 +573,9 @@ Additionally pushes the mark so you can cycle the buffer back with `pop-global-m
   (set-mark-command nil)
   (when (or (file-exists-p filename)
             ;; Backup for if we can't find a file but have a matching buffer
-            (switch-to-buffer (file-name-nondirectory filename)))
-
+            (and (get-buffer (file-name-nondirectory filename))
+                 (switch-to-buffer (file-name-nondirectory filename)))
+            )
     ;; Reset position so we have a good relative basis
     (goto-char 0)
     (forward-line line)
